@@ -5,17 +5,18 @@ from django.http import JsonResponse
 from django.conf import settings as _settings
 from .forms import HEX_COLOR_RE
 from .views import generate_custom_client, get_full_url, _get_run_status, _UUID_RE
+from .versions import DEFAULT_VERSION, is_supported_version
 
 
 # Field validation constraints (mirrored from GenerateForm)
 PLATFORM_CHOICES = ['windows', 'windows-x86', 'linux', 'android', 'macos']
-VERSION_CHOICES = ['master', '1.5.3', '1.5.1','1.5.0', '1.4.9', '1.4.8', '1.4.7', '1.4.6', '1.4.5', '1.4.4', '1.4.3', '1.4.2', '1.4.1', '1.4.0']
 DIRECTION_CHOICES = ['incoming', 'outgoing', 'both']
 INSTALLATION_CHOICES = ['installationY', 'installationN']
 SETTINGS_CHOICES = ['settingsY', 'settingsN']
 THEME_CHOICES = ['light', 'dark', 'system']
 THEME_DORO_CHOICES = ['default', 'override']
 PASS_APPROVE_MODE_CHOICES = ['password', 'click', 'password-click']
+VERIFICATION_METHOD_CHOICES = ['use-temporary-password', 'use-permanent-password', 'use-both-passwords']
 PERMISSIONS_TYPE_CHOICES = ['custom', 'full', 'view']
 
 # Boolean fields
@@ -25,6 +26,7 @@ BOOL_FIELDS = [
     'enableKeyboard', 'enableClipboard', 'enableFileTransfer', 'enableAudio',
     'enableTCP', 'enableRemoteRestart', 'enableRecording', 'enableBlockingInput',
     'enableRemoteModi', 'removeWallpaper', 'enablePrinter', 'enableCamera', 'enableTerminal',
+    'allowDrmCapture',
 ]
 
 BOOL_DEFAULTS = {
@@ -65,13 +67,13 @@ def validate_generate_params(data):
     # Choice fields
     choice_validations = {
         'platform': (PLATFORM_CHOICES, 'windows'),
-        'version': (VERSION_CHOICES, '1.5.3'),
         'direction': (DIRECTION_CHOICES, 'both'),
         'installation': (INSTALLATION_CHOICES, 'installationY'),
         'settings': (SETTINGS_CHOICES, 'settingsY'),
         'theme': (THEME_CHOICES, 'system'),
         'themeDorO': (THEME_DORO_CHOICES, 'default'),
         'passApproveMode': (PASS_APPROVE_MODE_CHOICES, 'password-click'),
+        'verificationMethod': (VERIFICATION_METHOD_CHOICES, 'use-both-passwords'),
         # permissionsDorO is no longer used: permissions are always written to
         # override-settings so they apply to existing installations.  The old
         # field is still accepted in incoming JSON and simply ignored.
@@ -83,6 +85,16 @@ def validate_generate_params(data):
             errors[field] = f'Invalid choice. Must be one of: {choices}'
         else:
             cleaned[field] = value
+
+    # Use the same pinned default and release list as the web form.
+    version = data.get('version') or DEFAULT_VERSION
+    if not is_supported_version(version):
+        errors['version'] = (
+            "Invalid version. Use 'master' or an official RustDesk release "
+            "tag from the version list."
+        )
+    else:
+        cleaned['version'] = version
 
     # Boolean fields
     for field in BOOL_FIELDS:
@@ -99,6 +111,12 @@ def validate_generate_params(data):
     # Optional string fields
     for field in OPTIONAL_STR_FIELDS:
         cleaned[field] = data.get(field, '')
+
+    # The display version is passed to build scripts independently of the git tag.
+    app_version = cleaned['app_version']
+    if not isinstance(app_version, str) or (app_version and not re.fullmatch(
+            r'[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?(?:\+[a-zA-Z0-9.-]+)?', app_version)):
+        errors['app_version'] = 'Expected a semantic version such as 1.5.5.'
 
     # Free-text names flow into single/double-quoted bash sed scripts
     # (same rule as GenerateForm.clean_appname/clean_compname).
@@ -148,6 +166,9 @@ def api_generate(request):
         data = json.loads(request.body)
     except (json.JSONDecodeError, ValueError) as e:
         return JsonResponse({"success": False, "error": f"Invalid JSON: {str(e)}"}, status=400)
+
+    if not isinstance(data, dict):
+        return JsonResponse({'success': False, 'error': 'Expected a JSON object.'}, status=400)
 
     # Optional platform override: allows the caller to overwrite the
     # "platform" key carried in the JSON body (e.g. when the saved config
@@ -208,7 +229,7 @@ def api_generate(request):
             data['platform'] = override_platform
 
     # Optional version override, mirroring the optional platform override.
-    # Any value must be one of VERSION_CHOICES.
+    # Any value must be master or a release tag from the version list.
     VERSION_OVERRIDE_KEYS = (
         'version', 'set_version', 'setVersion', 'version_override',
         'override_version', 'versionOverride', 'overrideVersion',
@@ -222,7 +243,7 @@ def api_generate(request):
             break
     if override_version is None:
         for key, value in request.GET.items():
-            if isinstance(value, str) and value in VERSION_CHOICES:
+            if key != "app_version" and is_supported_version(value):
                 override_version = value
                 break
     if override_version is None and isinstance(data, dict):
@@ -233,9 +254,9 @@ def api_generate(request):
                     break
     if override_version is None and isinstance(data, dict):
         for key, value in data.items():
-            if key == 'version':
+            if key in ('version', 'app_version'):
                 continue
-            if not isinstance(value, str) or value not in VERSION_CHOICES:
+            if not is_supported_version(value):
                 continue
             key_l = str(key).lower()
             if not ('version' in key_l or 'ver' in key_l or 'set' in key_l
@@ -245,11 +266,14 @@ def api_generate(request):
             break
 
     if override_version is not None:
-        if override_version not in VERSION_CHOICES:
+        if not is_supported_version(override_version):
             return JsonResponse({
                 "success": False,
                 "error": "Validation errors",
-                "details": {"version": f"Invalid choice. Must be one of: {VERSION_CHOICES}"}
+                "details": {"version": (
+                    "Invalid version. Use 'master' or an official RustDesk "
+                    "release tag from the version list."
+                )}
             }, status=400)
         if isinstance(data, dict):
             data = dict(data)

@@ -94,7 +94,7 @@ ADVANCED_KEYS = [
     {'group': 'Security', 'key': 'verification-method',
      'values': 'use-temporary-password, use-permanent-password, use-both-passwords',
      'default': 'use-both-passwords', 'sample': 'use-permanent-password',
-     'hint': 'Which password types are allowed. Hide-CM forces permanent-only.',
+     'hint': 'Which password types are allowed. Hide-CM requires permanent-only.',
      'owned': 'Security'},
     {'group': 'Security', 'key': 'temporary-password-length', 'values': '6, 8, 10',
      'default': '6', 'sample': '8', 'hint': 'Length of the one-time password.'},
@@ -280,6 +280,10 @@ ADVANCED_KEYS = [
     {'group': 'Display', 'key': 'touch-mode', 'values': 'Y, N',
      'default': 'N', 'sample': 'Y',
      'hint': 'Touch mode vs mouse mode. On 1.4.3+ this overrides per-peer.'},
+    {'group': 'Display', 'key': 'allow-drm-capture', 'values': 'Y, N',
+     'default': 'N', 'sample': 'Y', 'min': '1.5.4', 'owned': 'Other',
+     'hint': 'Linux/Wayland: DRM/KMS capture without the screen-sharing prompt. '
+             'Needs a 1.5.4+ build with the DRM backend.'},
 
     # -- Lock-down ---------------------------------------------------------
     {'group': 'Lock-down', 'key': 'disable-change-permanent-password', 'values': 'Y, N',

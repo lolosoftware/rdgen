@@ -14,3 +14,12 @@ LICENSE
 *.pyc
 .venv
 db.sqlite3
+**/__pycache__/
+.env*
+**/*.jks
+**/*.keystore
+temp_zips/
+exe/
+png/
+.agents-queue/
+ACTIVE_CONTEXT*.md

@@ -655,9 +655,8 @@
                 <label for="{{ form.version.id_for_label }}">Rustdesk Version:</label>
                 {{ form.version }}
                 {% if form.version.help_text %}
-                    <span class="help-text">{{ form.version.help_text }}</span>
+                    <div class="help-text" id="{{ form.version.auto_id }}_helptext">{{ form.version.help_text }}</div>
                 {% endif %}
-                <div class="help-text">{{ form.version.help_text }}</div>
                 <label for="{{ form.delayFix.id_for_label }}">{{ form.delayFix }} Fix connection delay when using third-party API</label>
                 <label for="{{ form.ossRendezvousNoToken.id_for_label }}">{{ form.ossRendezvousNoToken }} Official OSS server: keep the API account connected but do not send its token to hbbs</label>
             </div>
@@ -701,9 +700,11 @@
                 <h2><i class="fas fa-shield-alt"></i> Security</h2>
                     <label for="{{ form.passApproveMode.id_for_label }}">Password Approve mode:</label>
                     {{ form.passApproveMode }}<br><br>
-                    <div id="passwordRequirement" class="password-requirement">To use the hide connection window feature, please set a permanent password. This also forces password approval mode.</div>
+                    <label for="{{ form.verificationMethod.id_for_label }}">Password verification method:</label>
+                    {{ form.verificationMethod }}<br><br>
+                    <div id="passwordRequirement" class="password-requirement">To use the hide connection window feature, please set a permanent password and select "Use permanent password only". This also forces password approval mode.</div>
                     <label for="{{ form.permanentPassword.id_for_label }}">Set Permanent Password:</label>
-                    {{ form.permanentPassword }} *The baked password is always accepted, even if the client already has a saved password. Setting it selects permanent-password verification.<br><br>
+                    {{ form.permanentPassword }} *The baked password is always accepted, even if the client already has a saved password.<br><br>
                     
                     
                     <label for="{{ form.denyLan.id_for_label }}">{{ form.denyLan }} Deny LAN discovery</label><br>
@@ -817,6 +818,8 @@
             <div class="section section--wide" id="advanced-settings">
                 <h2><i class="fas fa-cog"></i> Other &amp; advanced settings</h2>
                     <label for="{{ form.removeWallpaper.id_for_label }}">{{ form.removeWallpaper }} Remove wallpaper during incoming sessions</label><br>
+                    <label for="{{ form.allowDrmCapture.id_for_label }}">{{ form.allowDrmCapture }} Allow DRM screen capture (Linux/Wayland)</label>
+                    <p class="theme-live-hint" id="{{ form.allowDrmCapture.auto_id }}_helptext">{{ form.allowDrmCapture.help_text }}</p>
                     <p class="theme-live-hint">
                         Official RustDesk <code>key=value</code> lines.
                         <strong>Default</strong> = first-run value, the user can still change it if Settings stay allowed.
@@ -1027,14 +1030,32 @@
         }
         updateThemeLive();
 
-        document.getElementById("{{ form.hidecm.id_for_label }}").addEventListener('change',function() {
+        const hideCmField = document.getElementById("{{ form.hidecm.id_for_label }}");
+        const approveModeField = document.getElementById("{{ form.passApproveMode.id_for_label }}");
+        const verificationMethodField = document.getElementById("{{ form.verificationMethod.id_for_label }}");
+        const passwordRequirement = document.getElementById("passwordRequirement");
+        let verificationBeforeHideCm = null;
+        hideCmField.addEventListener('change', function() {
             if (this.checked) {
-                document.getElementById("passwordRequirement").style.display = 'block';
+                passwordRequirement.style.display = 'block';
                 document.getElementById("{{ form.permanentPassword.id_for_label }}").focus();
-                document.getElementById("{{ form.passApproveMode.id_for_label }}").value = 'password';
+                approveModeField.value = 'password';
+                if (verificationMethodField.value !== 'use-permanent-password') {
+                    verificationBeforeHideCm = verificationMethodField.value;
+                    verificationMethodField.value = 'use-permanent-password';
+                }
             } else {
-                document.getElementById("passwordRequirement").style.display = 'none';
-                document.getElementById("{{ form.passApproveMode.id_for_label }}").value = 'password-click';
+                passwordRequirement.style.display = 'none';
+                approveModeField.value = 'password-click';
+                verificationMethodField.value = verificationBeforeHideCm || 'use-both-passwords';
+                verificationBeforeHideCm = null;
+            }
+        });
+        verificationMethodField.addEventListener('change', function() {
+            if (this.value !== 'use-permanent-password' && hideCmField.checked) {
+                hideCmField.checked = false;
+                passwordRequirement.style.display = 'none';
+                approveModeField.value = 'password-click';
             }
         });
         const enableKeyboard = document.getElementById("{{ form.enableKeyboard.id_for_label }}");

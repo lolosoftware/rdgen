@@ -4,6 +4,8 @@ import re
 from django import forms
 from PIL import Image
 
+from .versions import DEFAULT_VERSION, version_choices
+
 logger = logging.getLogger(__name__)
 
 # App/company names are interpolated into single/double-quoted bash sed
@@ -16,12 +18,27 @@ UNSAFE_NAME_CHARS = re.compile(r'[&\\|\'"$`\r\n]')
 # only ever forward a canonical #RRGGBB (blank means "stock RustDesk colour").
 HEX_COLOR_RE = re.compile(r'^#?[0-9A-Fa-f]{6}$')
 
+
 class GenerateForm(forms.Form):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Choices are fetched (and cached) from the official releases so new
+        # versions show up without a code change. The default stays pinned.
+        version_field = self.fields['version']
+        version_field.choices = version_choices()
+
     sh_secret_field = forms.CharField(required=False)
     #Platform
     platform = forms.ChoiceField(choices=[('windows','Windows 64Bit'),('windows-x86','Windows 32Bit'),('linux','Linux'),('android','Android'),('macos','macOS')], initial='windows')
-    version = forms.ChoiceField(choices=[('master','nightly'),('1.5.3','1.5.3'),('1.5.1','1.5.1'),('1.5.0','1.5.0'),('1.4.9','1.4.9'),('1.4.8','1.4.8'),('1.4.7','1.4.7'),('1.4.6','1.4.6'),('1.4.5','1.4.5'),('1.4.4','1.4.4'),('1.4.3','1.4.3'),('1.4.2','1.4.2'),('1.4.1','1.4.1'),('1.4.0','1.4.0')], initial='1.5.3')
-    help_text="'master' is the development version (nightly build) with the latest features but may be less stable"
+    version = forms.ChoiceField(
+        choices=[],
+        initial=DEFAULT_VERSION,
+        help_text=(
+            "Versions come from the official RustDesk releases, and "
+            "pre-releases are marked. 'master' is the development version "
+            "(nightly build) with the latest features but may be less stable."
+        ),
+    )
     delayFix = forms.BooleanField(initial=True, required=False)
     ossRendezvousNoToken = forms.BooleanField(initial=True, required=False)
 
@@ -94,6 +111,7 @@ class GenerateForm(forms.Form):
 
     #Security
     passApproveMode = forms.ChoiceField(choices=[('password','Accept sessions via password'),('click','Accept sessions via click'),('password-click','Accepts sessions via both')],initial='password-click')
+    verificationMethod = forms.ChoiceField(choices=[('use-permanent-password','Use permanent password only'),('use-both-passwords','Use both passwords'),('use-temporary-password','Use one-time password')],initial='use-both-passwords', required=False)
     permanentPassword = forms.CharField(widget=forms.PasswordInput(), required=False)
     #runasadmin = forms.ChoiceField(choices=[('false','No'),('true','Yes')], initial='false')
     denyLan = forms.BooleanField(initial=False, required=False)
@@ -119,6 +137,17 @@ class GenerateForm(forms.Form):
 
     #Other
     removeWallpaper = forms.BooleanField(initial=True, required=False)
+
+    allowDrmCapture = forms.BooleanField(
+        label="Allow DRM screen capture (Linux/Wayland)",
+        initial=False,
+        required=False,
+        help_text=(
+            "RustDesk 1.5.4+ only. Forces allow-drm-capture=Y in the client, so "
+            "Wayland sessions skip the screen-sharing prompt and can capture "
+            "the login screen. Has no effect on builds without the DRM backend."
+        ),
+    )
 
     defaultManual = forms.CharField(widget=forms.Textarea, required=False)
     overrideManual = forms.CharField(widget=forms.Textarea, required=False)
@@ -166,6 +195,9 @@ class GenerateForm(forms.Form):
 
     def clean_compname(self):
         return self._reject_unsafe_name_chars('compname')
+
+    def clean_verificationMethod(self):
+        return self.cleaned_data.get('verificationMethod') or 'use-both-passwords'
 
     def _clean_hex_color(self, field):
         """Accept #RRGGBB or RRGGBB; return canonical #RRGGBB or ''."""

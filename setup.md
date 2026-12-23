@@ -170,3 +170,15 @@ and to get the status of the server, run:
 ```
 sudo systemctl status rdgen.service
 ```
+
+## RustDesk versions on this fork
+
+New forms and API requests without a version use RustDesk 1.5.5. The version
+picker also lists new GitHub releases, marked pre-releases, nightly builds and
+the previous 1.4.x choices. An imported configuration with an explicit version
+keeps it. The API field `app_version` only changes the embedded application version.
+
+The master branch publishes the tested image to `ghcr.io/lolosoftware/rdgen:latest`.
+With the existing Compose file, run `docker compose pull && docker compose up -d`.
+To roll back, select the previous `sha-<short-commit>` image in Compose and recreate
+the service. Keep your environment, secrets and volume mappings unchanged.

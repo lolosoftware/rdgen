@@ -1,5 +1,15 @@
-django
-requests
-pillow
-gunicorn
-pyzipper
+Django==6.1.4
+requests==2.34.2
+pillow==13.0.0
+gunicorn==27.0.1
+pyzipper==0.4.0
+
+# Runtime dependencies, including the Windows test environment.
+asgiref==3.14.0
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+pycryptodomex==3.24.2
+sqlparse==0.6.1
+tzdata==2026.6; sys_platform == "win32"
+urllib3==2.8.1
