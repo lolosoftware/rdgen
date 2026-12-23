@@ -346,6 +346,8 @@ class GeneratorViewTests(TestCase):
                 'passApproveMode': 'password-click',
                 'permissionsType': 'custom',
                 'allowDrmCapture': 'on',
+                'permanentPassword': 'test-only',
+                'verificationMethod': 'use-both-passwords',
             }, HTTP_HOST='127.0.0.1')
 
         post.assert_called_once()
@@ -361,8 +363,9 @@ class GeneratorViewTests(TestCase):
         custom = json.loads(base64.b64decode(secrets['custom']))
         self.assertEqual(custom['override-settings']['hide-powered-by-me'], 'Y')
         self.assertEqual(custom['override-settings']['allow-drm-capture'], 'Y')
+        self.assertNotIn('verification-method', custom['default-settings'])
         self.assertEqual(
-            custom['default-settings']['verification-method'],
+            custom['override-settings']['verification-method'],
             'use-both-passwords')
 
 class OssRendezvousCompatibilityTests(TestCase):

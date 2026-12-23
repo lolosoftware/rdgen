@@ -219,7 +219,6 @@ def generate_custom_client(params, full_url):
     decodedCustom['override-settings'] = {}
     decodedCustom['default-settings'] = {}
     override = decodedCustom['override-settings']
-    default = decodedCustom['default-settings']
 
     # Remove the "Powered by <app>" link entirely. RustDesk ships a built-in
     # option for this that BOTH the Flutter UI (loadPowered) and the Sciter UI
@@ -262,7 +261,7 @@ def generate_custom_client(params, full_url):
         enableBlockingInput = enableRemoteModi = False
         enablePrinter = enableCamera = enableTerminal = False
 
-    default['verification-method'] = verificationMethod
+    override['verification-method'] = verificationMethod
 
     override['access-mode'] = permissionsType
     override['enable-keyboard'] = 'Y' if enableKeyboard else 'N'
