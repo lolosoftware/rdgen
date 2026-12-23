@@ -478,8 +478,10 @@ jobs:
       - name: Checkout printer-adapter crate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: bryangerlach/rdgen
-          ref: master
+          repository: ${{ github.repository }}
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: printer-adapter
           path: ./temp-repo
 
       - name: Move printer-adapter into place

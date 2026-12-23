@@ -18,8 +18,7 @@ CACHE_TIMEOUT = 60 * 60          # refresh the list at most once an hour
 FAILURE_CACHE_TIMEOUT = 5 * 60   # retry a failed refresh after five minutes
 REQUEST_TIMEOUT = 5
 
-# Used only when GitHub cannot be reached and nothing has been cached yet.
-# Every tag here is still published, so these stay buildable.
+# Always retain these choices, including on a cold start during a GitHub outage.
 FALLBACK_VERSIONS = [
     (DEFAULT_VERSION, False),
     ('1.5.4', False),
